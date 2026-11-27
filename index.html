@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0f0e13">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>Caçador de Investimentos</title>
+
+<!-- Meta Pixel -->
+<script>
+(function () {
+    const PIXEL_ID = '2519769275199904';
+    const LOCAL_KEY = 'plataforma_unique_pv';
+    const CACHE_TIME = 24 * 60 * 60 * 1000; // 24 horas
+
+    // Ignora algumas automações óbvias
+    if (navigator.webdriver === true) {
+        return;
+    }
+
+    // Carrega o código-base do Pixel (fbq) — SEMPRE, para os cliques serem rastreados.
+    // O PageView, esse sim, só dispara em visita única (ver maybeTrackPageView).
+    let pixelStarted = false;
+    function loadPixelBase() {
+        if (pixelStarted) return;
+        pixelStarted = true;
+        !function(f,b,e,v,n,t,s)
+        {
+            if(f.fbq)return;
+
+            n=f.fbq=function(){
+                n.callMethod ?
+                n.callMethod.apply(n,arguments) :
+                n.queue.push(arguments)
+            };
+
+            if(!f._fbq)f._fbq=n;
+
+            n.push=n;
+            n.loaded=!0;
+            n.version='2.0';
+            n.queue=[];
+
+            t=b.createElement(e);
+            t.async=!0;
+            t.src=v;
+
+            s=b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t,s);
+
+        }(
+            window,
+            document,
+            'script',
+            'https://connect.facebook.net/en_US/fbevents.js'
+        );
+
+        fbq('init', PIXEL_ID);
+    }
+
+    // Dispara PageView apenas em visita única (trava por navegador + por IP em 24h)
+    async function maybeTrackPageView() {
+
+        // Trava por navegador (localStorage)
+        try {
+            const lastView = Number(localStorage.getItem(LOCAL_KEY) || 0);
+            if (Date.now() - lastView < CACHE_TIME) {
+                return;
+            }
+        } catch (e) {}
+
+        try {
+
+            const response = await fetch('/api/unique-view', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+
+            // Servidor informou que IP já foi contabilizado
+            if (!data.unique) {
+                return;
+            }
+
+            fbq(
+                'track',
+                'PageView',
+                {},
+                {
+                    eventID: data.eventId
+                }
+            );
+
+            try {
+                localStorage.setItem(
+                    LOCAL_KEY,
+                    Date.now().toString()
+                );
+            } catch (e) {}
+
+        } catch (error) {
+            // Se servidor estiver fora, não envia PageView
+        }
+    }
+
+    // Espera a página realmente ficar visível
+    function start() {
+        if (document.visibilityState !== 'visible') {
+            return;
+        }
+        loadPixelBase();                       // pixel carrega sempre (cliques)
+        setTimeout(maybeTrackPageView, 1500);  // PageView só se for visita única
+    }
+
+    if (document.visibilityState === 'visible') {
+        start();
+    } else {
+        document.addEventListener(
+            'visibilitychange',
+            start,
+            { once: true }
+        );
+    }
+
+})();
+</script>
+<!-- End Meta Pixel -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap">
+
+<style>
+  :root {
+    --bg: #0f0e13;
+    --bg-2: #17151d;
+    --surface: #1a1820;
+    --surface-2: #23202b;
+    --border: #2a2634;
+    --text: #f5f2f7;
+    --text-muted: #8a8492;
+    --whats: #25d366;
+    --whats-hover: #1fbe5b;
+    --site: #ff3b6b;
+    --site-hover: #ef2a5b;
+    --glow-a: rgba(255, 59, 107, 0.35);
+    --glow-b: rgba(37, 211, 102, 0.28);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: none;
+    text-size-adjust: none;
+    -webkit-user-drag: none;
+  }
+
+  html { height: 100%; }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 0%, var(--glow-a), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 100% 100%, var(--glow-b), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding:
+      calc(12px + env(safe-area-inset-top))
+      16px
+      calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .card {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .header {
+    text-align: center;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    margin: 0 auto 8px;
+    background: linear-gradient(135deg, var(--site), var(--whats));
+    padding: 2px;
+    display: block;
+  }
+  .avatar > div {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Bricolage Grotesque', serif;
+    font-weight: 800;
+    font-size: 22px;
+    color: var(--text);
+  }
+
+  h1 {
+    font-family: 'Bricolage Grotesque', serif;
+    font-weight: 700;
+    font-size: 22px;
+    line-height: 1.15;
+    margin: 0 0 4px;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  .subtitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 6px 0 0;
+    padding: 8px 14px;
+    background: linear-gradient(135deg, rgba(255, 59, 107, 0.18), rgba(255, 59, 107, 0.08));
+    border: 1px solid rgba(255, 59, 107, 0.45);
+    border-radius: 999px;
+    text-wrap: balance;
+    animation: subtitle-pulse 2.4s ease-in-out infinite;
+    max-width: 100%;
+  }
+  .subtitle::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--site);
+    box-shadow: 0 0 10px var(--site);
+    flex-shrink: 0;
+    animation: dot-blink 1.2s ease-in-out infinite;
+  }
+  @keyframes subtitle-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 59, 107, 0.35); }
+    50%      { box-shadow: 0 0 0 6px rgba(255, 59, 107, 0); }
+  }
+  @keyframes dot-blink {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.35; }
+  }
+
+  .video-wrap {
+    position: relative;
+    width: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    aspect-ratio: 9 / 16;
+    max-height: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    background: #000;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 60px -20px rgba(0,0,0,0.6);
+  }
+
+  .video-wrap video,
+  .video-wrap iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+
+  .video-wrap video {
+    object-fit: contain;
+    background: #000;
+    pointer-events: none;
+  }
+
+  .unmute-btn {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: rgba(15, 14, 19, 0.75);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+    border-radius: 999px;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    animation: pulse-hint 2s ease-in-out infinite;
+  }
+  .unmute-btn svg { width: 16px; height: 16px; }
+  @keyframes pulse-hint {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 59, 107, 0.4); }
+    50% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(255, 59, 107, 0); }
+  }
+
+  .video-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-align: center;
+    padding: 20px;
+    background: linear-gradient(135deg, #1a1820, #0f0e13);
+  }
+
+  .buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 18px;
+    min-height: 52px;
+    border-radius: 14px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: opacity 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    color: #fff;
+    text-align: center;
+    line-height: 1.2;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .btn:active { opacity: 0.85; }
+
+  .btn-whats { background: var(--whats); box-shadow: 0 8px 24px -8px var(--glow-b); }
+  .btn-whats:hover { background: var(--whats-hover); }
+  .btn-nova {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #ffe53b, #ff9d00);
+    color: #1a1200;
+    font-weight: 800;
+    font-size: 17px;
+    letter-spacing: 0.04em;
+    min-height: 58px;
+    box-shadow: 0 10px 30px -6px rgba(255, 170, 0, 0.8);
+    animation: nova-pulse 1.5s ease-in-out infinite;
+  }
+  .btn-nova:hover { background: linear-gradient(135deg, #ffd60a, #f58a00); }
+  .btn-nova::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -60%;
+    width: 40%;
+    height: 100%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+    transform: skewX(-20deg);
+    animation: nova-shine 2.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes nova-pulse {
+    0%, 100% { transform: scale(1);    box-shadow: 0 10px 30px -6px rgba(255, 170, 0, 0.8), 0 0 0 0 rgba(255, 196, 0, 0.55); }
+    50%      { transform: scale(1.03); box-shadow: 0 10px 30px -6px rgba(255, 170, 0, 0.8), 0 0 0 10px rgba(255, 196, 0, 0); }
+  }
+  @keyframes nova-shine {
+    0%        { left: -60%; }
+    55%, 100% { left: 130%; }
+  }
+  .btn svg { width: 22px; height: 22px; flex-shrink: 0; }
+
+  .footer {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+  }
+
+  /* Ajustes para telas pequenas (iPhone SE, Android compactos) */
+  @media (max-height: 700px) {
+    .avatar { width: 44px; height: 44px; margin-bottom: 6px; }
+    .avatar > div { font-size: 18px; }
+    h1 { font-size: 18px; margin-bottom: 2px; }
+    .subtitle { font-size: 11px; }
+    .btn { padding: 12px 16px; min-height: 46px; font-size: 16px; }
+    .card { gap: 10px; }
+  }
+  @media (max-height: 580px) {
+    .header { display: flex; align-items: center; gap: 10px; text-align: left; }
+    .avatar { margin: 0; }
+    .footer { display: none; }
+  }
+  @media (min-width: 768px) {
+    body { padding-top: 32px; padding-bottom: 32px; }
+    .card { max-width: 400px; }
+  }
+
+  /* Overlay in-app browser */
+  .inapp-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 14, 19, 0.96);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .inapp-overlay.active { display: flex; }
+  .inapp-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 22px;
+    max-width: 380px;
+    width: 100%;
+    text-align: center;
+  }
+  .inapp-icon {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--site), var(--whats));
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+    color: #fff;
+  }
+  .inapp-box h2 {
+    font-family: 'Bricolage Grotesque', serif;
+    font-weight: 700;
+    font-size: 22px;
+    margin: 0 0 10px;
+    text-wrap: balance;
+  }
+  .inapp-box p {
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0 0 18px;
+  }
+  .inapp-steps {
+    background: var(--surface-2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .inapp-step {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 14px; color: var(--text);
+  }
+  .inapp-step-num {
+    flex-shrink: 0;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--site); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 12px;
+    font-family: 'Bricolage Grotesque', serif;
+  }
+  .kbd {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: 'Bricolage Grotesque', serif;
+    font-weight: 700; font-size: 14px;
+    margin: 0 2px;
+  }
+  .inapp-copy-btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    width: 100%;
+    transition: background 0.15s ease;
+  }
+  .inapp-copy-btn:hover { background: var(--border); }
+  .inapp-copy-btn.copied { background: var(--whats); border-color: var(--whats); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="inapp-overlay" id="inappOverlay">
+  <div class="inapp-box">
+    <div class="inapp-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+    </div>
+    <h2 id="inappTitle">Abrir no navegador</h2>
+    <p id="inappDesc">Pra funcionar direitinho, abra esta página no navegador do seu celular.</p>
+    <div class="inapp-steps" id="inappSteps"></div>
+    <button class="inapp-copy-btn" id="copyBtn">Copiar link da página</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="header">
+    <div class="avatar"><div id="avatarInitial">@</div></div>
+    <h1 id="pageTitle">Caçador de Investimentos</h1>
+    <p class="subtitle" id="pageSubtitle">Caso o site não abra, clique nos 3 pontinhos e clica em abrir o link para funcionar</p>
+  </div>
+
+  <div class="buttons">
+    <a class="btn btn-nova" id="btnNova" href="#" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span id="labelNova">PLATAFORMA NOVA ATUAL</span>
+    </a>
+    <a class="btn btn-nova" id="btnNova2" href="#" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span id="labelNova2">PLATAFORMA NOVA ATUAL 2</span>
+    </a>
+    <a class="btn btn-whats" id="btnGrupo" href="#" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
+      <span id="labelGrupo">Entrar no grupo do WhatsApp</span>
+    </a>
+  </div>
+
+  <div class="footer">Toque em um botão para continuar</div>
+</div>
+
+<script>
+  // ===== Bloqueio total de zoom no iOS =====
+  document.addEventListener("gesturestart",  e => e.preventDefault());
+  document.addEventListener("gesturechange", e => e.preventDefault());
+  document.addEventListener("gestureend",    e => e.preventDefault());
+  document.addEventListener("dblclick",      e => e.preventDefault());
+  let lastTouch = 0;
+  document.addEventListener("touchend", e => {
+    const now = Date.now();
+    if (now - lastTouch <= 350) e.preventDefault();
+    lastTouch = now;
+  }, { passive: false });
+  document.addEventListener("touchmove", e => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  const CONFIG = {
+    titulo: "CAÇADOR DE INVESTIMENTOS",
+    subtitulo: "Caso o site não abra, clique nos 3 pontinhos e clica em abrir o link para funcionar",
+    inicial: "C",
+    grupoUrl: "https://omeulink.com/GRUPO-ZAP-1",
+    grupoLabel: "Entrar no grupo do WhatsApp",
+    novaUrl: "",
+    novaLabel: "PLATAFORMA NOVA ATUAL",
+    nova2Url: "",
+    nova2Label: "PLATAFORMA NOVA ATUAL 2"
+  };
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("grupo"))    CONFIG.grupoUrl = params.get("grupo");
+  if (params.get("titulo"))   CONFIG.titulo   = params.get("titulo");
+  if (params.get("sub"))      CONFIG.subtitulo = params.get("sub");
+  if (params.get("inicial"))  CONFIG.inicial  = params.get("inicial");
+
+  document.getElementById("pageTitle").textContent = CONFIG.titulo;
+  document.getElementById("pageSubtitle").textContent = CONFIG.subtitulo;
+  document.getElementById("avatarInitial").textContent = CONFIG.inicial;
+  document.getElementById("labelGrupo").textContent = CONFIG.grupoLabel;
+  document.getElementById("labelNova").textContent = CONFIG.novaLabel;
+  document.getElementById("labelNova2").textContent = CONFIG.nova2Label;
+  document.title = CONFIG.titulo;
+
+  const ua = navigator.userAgent || "";
+  const isTikTok    = /musical_ly|Bytedance|TikTok|BytedanceWebview|Trill/i.test(ua);
+  const isInstagram = /Instagram/i.test(ua);
+  const isFacebook  = /FBAN|FBAV|FB_IAB/i.test(ua);
+  const isLine      = /Line\//i.test(ua);
+  const isInApp     = isTikTok || isInstagram || isFacebook || isLine;
+  const isAndroid   = /Android/i.test(ua);
+  const isIOS       = /iPhone|iPad|iPod/i.test(ua);
+
+  // Intent do Android → abre no NAVEGADOR PADRÃO do celular
+  // (Chrome, Samsung Internet, Firefox, Opera — o que o usuário tiver como padrão)
+  function buildAndroidIntent(url) {
+    try {
+      const clean = url.replace(/^https?:\/\//, "");
+      return `intent://${clean}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+    } catch { return url; }
+  }
+
+  const btnNova  = document.getElementById("btnNova");
+  const btnNova2 = document.getElementById("btnNova2");
+  const btnGrupo = document.getElementById("btnGrupo");
+
+  // Dispara evento no Meta Pixel (só se o pixel já tiver carregado nesta sessão)
+  function trackClick(standardEvent, botao) {
+    try {
+      if (window.fbq) {
+        window.fbq('trackCustom', 'ClickBotao', { botao: botao });
+        if (standardEvent) window.fbq('track', standardEvent, { content_name: botao });
+      }
+    } catch (e) {}
+  }
+
+  function wireButton(btn, url, standardEvent, botao) {
+    if (!url) return;
+    btn.href = url;
+    btn.addEventListener("click", (e) => {
+      trackClick(standardEvent, botao);
+      if (isInApp && isAndroid) {
+        e.preventDefault();
+        // Tenta abrir no navegador padrão do celular via Intent
+        window.location.href = buildAndroidIntent(url);
+        // Fallback: se não funcionar em 1.5s, abre normalmente
+        setTimeout(() => { window.location.href = url; }, 1500);
+      } else if (isInApp && isIOS) {
+        // iOS bloqueia forçar Safari. Mostra o overlay com instrução visual.
+        e.preventDefault();
+        pendingUrl = url;
+        showInAppOverlay();
+      }
+    });
+  }
+
+  let pendingUrl = null;
+  wireButton(btnNova,  CONFIG.novaUrl,        'Lead',    'plataforma_nova_atual');
+  wireButton(btnNova2, CONFIG.nova2Url,       'Lead',    'plataforma_nova_atual_2');
+  wireButton(btnGrupo, CONFIG.grupoUrl,       'Contact', 'grupo_whatsapp');
+
+  const overlay = document.getElementById("inappOverlay");
+  const stepsEl = document.getElementById("inappSteps");
+  const titleEl = document.getElementById("inappTitle");
+  const descEl  = document.getElementById("inappDesc");
+
+  function showInAppOverlay() {
+    let appName = "este app";
+    if (isTikTok) appName = "o TikTok";
+    else if (isInstagram) appName = "o Instagram";
+    else if (isFacebook) appName = "o Facebook";
+    titleEl.textContent = "Abra no navegador do celular";
+    descEl.textContent  = `Você está dentro d${appName === "o TikTok" || appName === "o Instagram" || appName === "o Facebook" ? appName : "o app"}. Toque nos ${isIOS ? '"···"' : '"⋮"'} e escolha abrir no navegador — aí é só voltar aqui e clicar de novo.`;
+    let steps = "";
+    if (isIOS) {
+      steps += `<div class="inapp-step"><div class="inapp-step-num">1</div><div>Toque em <span class="kbd">···</span> no canto superior direito</div></div>`;
+      steps += `<div class="inapp-step"><div class="inapp-step-num">2</div><div>Escolha <b>"Abrir no navegador padrão"</b></div></div>`;
+      steps += `<div class="inapp-step"><div class="inapp-step-num">3</div><div>Clique no botão de novo pra ser redirecionado</div></div>`;
+    } else {
+      steps += `<div class="inapp-step"><div class="inapp-step-num">1</div><div>Toque em <span class="kbd">⋮</span> no canto superior direito</div></div>`;
+      steps += `<div class="inapp-step"><div class="inapp-step-num">2</div><div>Escolha <b>"Abrir no navegador"</b></div></div>`;
+    }
+    stepsEl.innerHTML = steps;
+    overlay.classList.add("active");
+  }
+
+  // Fecha overlay ao clicar fora da caixa
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) overlay.classList.remove("active");
+  });
+
+  document.getElementById("copyBtn").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      btn.textContent = "Link copiado ✓";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        btn.textContent = "Copiar link da página";
+        btn.classList.remove("copied");
+      }, 2500);
+    } catch {
+      const range = document.createRange();
+      const span = document.createElement("span");
+      span.textContent = location.href;
+      document.body.appendChild(span);
+      range.selectNode(span);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      document.execCommand("copy");
+      document.body.removeChild(span);
+      btn.textContent = "Link copiado ✓";
+      btn.classList.add("copied");
+    }
+  });
+</script>
+</body>
+</html>
